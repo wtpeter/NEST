@@ -1113,9 +1113,10 @@ class NTTDA(TDBase):
         self._finalize()
         return self.e, self.xy
 
-    def get_ab(self):
+    def get_ab(self, kref='ksf'):
+        """Build the dense A matrix using 'ksf' (Eq. 31) or 'ksc' (Eq. 32b)."""
         from nest.nttda.get_ab import get_ab
-        return get_ab(self._scf, deltaS=self.deltaS, nobeta=self.nobeta, frozen=self.frozen)
+        return get_ab(self._scf, deltaS=self.deltaS, nobeta=self.nobeta, frozen=self.frozen, kref=kref)
 
     def SOC(self, *others, soctype='SOMF', include_reference=False):
         """Couple converged NTTDA states through state-interaction SOC."""

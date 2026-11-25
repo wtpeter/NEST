@@ -72,9 +72,11 @@ class KnownValues(unittest.TestCase):
                 else:
                     vind, hdiag = td.gen_vind_sfu()
 
-                a = td.get_ab()
+                a = td.get_ab(kref='ksf')
                 self.assertEqual(a.shape, (hdiag.size, hdiag.size))
                 self.assertAlmostEqual(abs(a - a.T).max(), 0, delta=1e-11)
+                if xc == 'HF':
+                    np.testing.assert_allclose(td.get_ab(kref='ksc'), a, atol=1e-11, rtol=0)
                 x = np.random.default_rng(12).standard_normal((10, hdiag.size))
                 self.assertAlmostEqual(abs(vind(x) - (a @ x.T).T).max(), 0, delta=1e-11)
 
@@ -85,6 +87,26 @@ class KnownValues(unittest.TestCase):
                     q = np.zeros((nc + no, no + nv))
                     q[nc:, :no] = np.eye(no) / np.sqrt(no)
                     self.assertAlmostEqual(np.linalg.norm(a @ q.ravel()), 0, delta=1e-11)
+
+    def test_nttda_get_ab_ksc(self):
+        mol = gto.M(atom='C 0 0 0; H 0 0 2.0; H 0 1.7 -0.5', unit='Bohr', basis='sto-3g', spin=2, verbose=0)
+        # Lowest spin-raising roots (Hartree) from the UKS alpha Fock response
+        # to beta orbital-pair densities at rho_alpha = rho_beta = rho/2.
+        for xc, auxbasis, reference in (
+            ('SVWN', None, (0.12861537, 0.29333869)),
+            ('PBE', None, (0.11940122, 0.28600085)),
+            ('M062X', None, (0.39524924, 0.56111600)),
+            ('CAM-B3LYP', 'weigend', (0.36135888, 0.53175878)),
+        ):
+            with self.subTest(xc=xc):
+                mf = mol.ROKS(xc=xc)
+                if auxbasis:
+                    mf = mf.density_fit(auxbasis=auxbasis)
+                mf.grids.level = 0
+                mf.run(conv_tol=1e-11)
+                self.assertTrue(mf.converged)
+                a = mf.NTTDA().set(deltaS=1).get_ab(kref='ksc')
+                np.testing.assert_allclose(np.linalg.eigvalsh(a)[:2], reference, atol=1e-7, rtol=0)
 
 
 if __name__ == '__main__':
